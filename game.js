@@ -348,7 +348,7 @@ function applyLang() {
   $('#qs').querySelectorAll('[data-q]').forEach(b => { b.textContent = u.q[b.dataset.q] }); $('#qBack').textContent = u.back
   for (const id of ['#bIdClose', '#bSheetClose', '#bHowClose', '#bCkClose']) $(id).textContent = u.close
   $('#bBossSkip').textContent = u.skip; $('#bBossNext').textContent = u.next; $('#bossNm').textContent = u.boss
-  $('#bSave span').textContent = u.save; $('#bPost span').textContent = u.post; $('#bAgain').textContent = u.again; $('#bTitle').textContent = u.toTitle
+  $('#bPost span').textContent = u.post; $('#bAgain').textContent = u.again; $('#bTitle').setAttribute('aria-label', u.toTitle)
   $('#bCheck span').textContent = u.check; $('#bEvCheck').textContent = u.check; $('#bEvNext').textContent = u.toSlip
   buildSheet(); buildHow(); updateHud()
   if (G.mode === 'boss' && !$('#boss').hidden) bossLine()
@@ -578,7 +578,6 @@ function bind() {
   on('#bCkClose', () => { $('#mCheck').hidden = true })
   on('#bAgain', () => startShift())
   on('#bTitle', () => { G.mode = 'title'; G.cur = null; G.queue = []; show('vTitle'); Snd.setTrack('title') })
-  on('#bSave', () => { $('#slip').toBlob(b => { const a = document.createElement('a'); a.href = URL.createObjectURL(b); a.download = 'age-check.png'; a.click(); setTimeout(() => URL.revokeObjectURL(a.href), 3000) }) })
   on('#bPost', () => {
     const r = G.result, st = r ? r.stamp.replace('\n', '') : '', net = G.total ? G.total.net.toLocaleString() : '0'
     const text = lang === 'ja' ? `深夜コンビニの年齢確認バイト、結果は「${st}」。${r.right}/${r.total}人を見抜いて手取り${net}円 ${L().hash}` : `Night-shift age check: "${st}". ${r.right}/${r.total} right, take-home ¥${net} ${L().hash}`
