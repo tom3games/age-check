@@ -348,7 +348,7 @@ function applyLang() {
   $('#qs').querySelectorAll('[data-q]').forEach(b => { b.textContent = u.q[b.dataset.q] }); $('#qBack').textContent = u.back
   for (const id of ['#bIdClose', '#bSheetClose', '#bHowClose', '#bCkClose']) $(id).textContent = u.close
   $('#bBossSkip').textContent = u.skip; $('#bBossNext').textContent = u.next; $('#bossNm').textContent = u.boss
-  $('#bPost span').textContent = u.post; $('#bAgain').textContent = u.again; $('#bTitle').setAttribute('aria-label', u.toTitle)
+  $('#bPost').setAttribute('aria-label', u.post); $('#bAgain').textContent = u.again; $('#bTitle').setAttribute('aria-label', u.toTitle)
   $('#bCheck span').textContent = u.check; $('#bEvCheck').textContent = u.check; $('#bEvNext').textContent = u.toSlip
   buildSheet(); buildHow(); updateHud()
   if (G.mode === 'boss' && !$('#boss').hidden) bossLine()

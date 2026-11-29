@@ -179,6 +179,10 @@ svg.i{width:22px;height:22px;flex:none;stroke:currentColor;fill:none;stroke-widt
 .ck.ok em{color:#7fe0b3}.ck.ng em{color:#ff8a80}
 #ckWhy{min-height:2.9em;font-weight:700;font-size:clamp(13px,3.6vw,15px);line-height:1.45;color:#ffe9b0;text-align:center}
 @media (max-height:700px){.ck b{font-size:12px}}
+.agRow{display:flex;gap:10px;align-items:stretch;justify-content:center;width:100%;flex:none}
+.agRow>:first-child{flex:1 1 auto;min-width:0;width:auto!important}
+.agRow .xSq{flex:none;box-sizing:border-box;width:60px;min-width:0;min-height:0;padding:0;display:grid;place-items:center;border:0;border-radius:10px;background:#000;color:#fff;box-shadow:0 4px 0 #000,inset 0 1px 0 rgba(255,255,255,.08);text-decoration:none;cursor:pointer;-webkit-tap-highlight-color:transparent}
+.agRow .xSq svg{width:44%;height:44%;fill:currentColor;stroke:none}
 </style>
 </head>
 <body>
@@ -236,8 +240,7 @@ svg.i{width:22px;height:22px;flex:none;stroke:currentColor;fill:none;stroke-widt
   <canvas id="slip" width="1080" height="1350"></canvas>
   <div class="endBtns">
     <button class="btn" id="bCheck"><svg class="i" viewBox="0 0 24 24"><path d="M5 12.5l4.5 4.5L19 7.5"/></svg><span>答え合わせ</span></button>
-    <button class="btn" id="bPost"><svg class="i" viewBox="0 0 24 24"><path d="M4 4l16 16M20 4L4 20"/></svg><span>Xでポスト</span></button>
-    <div class="row"><button class="btn go" id="bAgain">もう一回</button></div>
+    <div class="row"><div class="agRow"><button class="btn go" id="bAgain">もう一回</button><button id="bPost" class="xSq" type="button" aria-label="Xでポスト"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M18.901 1.153h3.68l-8.04 9.19L24 22.846h-7.406l-5.8-7.584-6.638 7.584H.474l8.6-9.83L0 1.154h7.594l5.243 6.932ZM17.61 20.644h2.039L6.486 3.24H4.298Z"/></svg></button></div></div>
   </div>
 </main>
 
@@ -273,7 +276,8 @@ svg.i{width:22px;height:22px;flex:none;stroke:currentColor;fill:none;stroke-widt
 <script src="sfx.js?v=5"></script>
 <script src="sound.js?v=4"></script>
 <script src="data.js?v=5"></script>
-<script type="module" src="game.js?v=5"></script>
+<script type="module" src="game.js?v=6"></script>
 <script src="support.js?v=7" data-ja="肉まん" data-en="a pork bun"></script>
+<script>(function(){var g=document.querySelector('.agRow');if(!g)return;var a=g.firstElementChild,x=g.lastElementChild;function f(){var h=a.offsetHeight;if(h>8)x.style.width=h+'px'}if(window.ResizeObserver)new ResizeObserver(f).observe(a);f()})()</script>
 </body>
 </html>
