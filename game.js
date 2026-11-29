@@ -341,7 +341,7 @@ function buildHow() { const u = L(); $('#howp').innerHTML = `<h2>${u.howto}</h2>
 function applyLang() {
   const u = L(); document.documentElement.lang = lang
   $('#tTitle').innerHTML = lang === 'ja' ? '年齢<span>確認</span>' : 'AGE <span>CHECK</span>'
-  $('#tSub').textContent = u.sub; $('#bStart').textContent = u.start; $('#bHow').textContent = u.howto
+  $('#tSub').textContent = u.sub; $('#bStart').textContent = u.start; $('#bHow').setAttribute('aria-label', u.howto)
   $('#bLang').textContent = lang === 'ja' ? 'EN' : 'JA'
   $('#tSheet').textContent = u.sheet; $('#tComp').textContent = u.complaints; $('#date').textContent = u.date; $('#tSales').textContent = u.sales
   $('#aAsk span').textContent = u.ask; $('#aId span').textContent = u.id; $('#aRef span').textContent = u.refuse; $('#aSell span').textContent = u.sell
