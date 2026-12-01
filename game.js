@@ -1,12 +1,28 @@
 // 年齢確認 v2 — 本体。売上ノルマ・行列・止まらない時間・偽物の身分証。描画は Canvas 2D、時間は固定60Hz（performance.now で数える）
-import { drawPayslip, totals } from './payslip.js?v=3'
-import { drawCard } from './card.js?v=4'
+import { drawPayslip, totals } from './payslip.js?v=4'
+import { drawCard } from './card.js?v=5'
 const D = window.AC
 const $ = s => document.querySelector(s)
 const store = { get(k) { try { return localStorage.getItem(k) } catch (e) { return null } }, set(k, v) { try { localStorage.setItem(k, v) } catch (e) {} } }
-let lang = store.get('ac_lang') || ((navigator.language || 'ja').startsWith('ja') ? 'ja' : 'en')
+// 言語: ?lang=ko などで固定して開ける（韓国語のリンクを人に渡す用）。無ければ保存値、無ければ端末の言語（2026-12-02 韓国語版）
+const LANGS = ['ja', 'en', 'ko'], LANG_LABEL = { ja: 'JA', en: 'EN', ko: 'KO' }
+const qLang = (new URLSearchParams(location.search).get('lang') || '').slice(0, 2)
+let lang = LANGS.includes(qLang) ? qLang : (LANGS.includes(store.get('ac_lang')) ? store.get('ac_lang') : (n => n.startsWith('ja') ? 'ja' : n.startsWith('ko') ? 'ko' : 'en')(navigator.language || 'ja'))
 const L = () => D.UI[lang]
-const tx = o => (o ? (o[lang] ?? o.ja) : '')
+// 韓国語は ko.js の辞書（日本語の文がキー）。訳が無い文は英語で出す
+const tx = o => (o ? (lang === 'ko' ? (window.ACKO[o.ja] ?? o.en ?? o.ja) : (o[lang] ?? o.ja)) : '')
+const S3 = (ja, en, ko) => lang === 'ja' ? ja : lang === 'ko' ? ko : en
+// 言語: ボタンで3つの一覧を開いて選ぶ。外を押すと閉じ、その1回は下に通さない（2026-12-02）
+const LANG_ICON = '<svg viewBox="0 0 24 24" aria-hidden="true" style="width:16px;height:16px;margin-right:4px;fill:none;stroke:currentColor;stroke-width:2;flex:none;vertical-align:middle"><circle cx="12" cy="12" r="9"/><path d="M3 12h18M12 3c3 3.2 3 14.8 0 18M12 3c-3 3.2-3 14.8 0 18"/></svg>'
+function langMenu(open) { const m = document.getElementById('langMenu'), b = document.getElementById('bLang'); if (open) { const r = b.getBoundingClientRect(); m.style.top = Math.round(r.bottom + 6) + 'px'; m.style.right = Math.max(8, Math.round(innerWidth - r.right)) + 'px' } m.hidden = !open; b.setAttribute('aria-expanded', String(open)) }
+function langButton() { document.getElementById('bLang').innerHTML = LANG_ICON + LANG_LABEL[lang]; document.querySelectorAll('#langMenu [data-l]').forEach(b => b.setAttribute('aria-checked', String(b.dataset.l === lang))) }
+function bindLangMenu(pick) {
+  document.getElementById('bLang').addEventListener('click', e => { e.stopPropagation(); langMenu(document.getElementById('langMenu').hidden) })
+  document.querySelectorAll('#langMenu [data-l]').forEach(b => b.addEventListener('click', e => { e.stopPropagation(); langMenu(false); pick(b.dataset.l) }))
+  const shut = e => { const m = document.getElementById('langMenu'); if (m.hidden || e.target.closest('#langMenu,#bLang')) return; if (e.type === 'click') langMenu(false); e.preventDefault(); e.stopPropagation() }
+  for (const ev of ['pointerdown', 'mousedown', 'touchstart', 'click']) document.addEventListener(ev, shut, { capture: true, passive: false })
+}
+
 const isTouch = () => matchMedia('(pointer:coarse)').matches
 const QS = ['birth', 'eto', 'name', 'trend', 'job']
 
@@ -259,18 +275,18 @@ function result() {
   const seen = G.night.filter(i => i.result), right = seen.filter(i => i.ok).length
   const minorsRefused = seen.filter(i => isMinor(i) && i.result !== 'sell').length
   const pay = [], ded = []
-  pay.push({ label: ja ? '売上歩合' : 'Sales commission', note: `¥${G.sales.toLocaleString()} × 5%`, yen: Math.round(G.sales * 0.05) })
-  if (minorsRefused) pay.push({ label: ja ? '見抜き手当' : 'Sharp-eye bonus', note: ja ? `未成年 ${minorsRefused}人` : `${minorsRefused} minors`, yen: 300 * minorsRefused })
-  if (G.complaints) ded.push({ label: ja ? 'クレーム' : 'Complaints', note: ja ? `${G.complaints}件` : `${G.complaints}`, yen: 1500 * G.complaints })
-  if (G.ended === 'stop') ded.push({ label: ja ? '罰金' : 'Fine', note: ja ? '50万円以下' : 'up to ¥500,000', yen: 500000 })
+  pay.push({ label: S3('売上歩合', 'Sales commission', '매출 수당'), note: `¥${G.sales.toLocaleString()} × 5%`, yen: Math.round(G.sales * 0.05) })
+  if (minorsRefused) pay.push({ label: S3('見抜き手当', 'Sharp-eye bonus', '간파 수당'), note: S3(`未成年 ${minorsRefused}人`, `${minorsRefused} minors`, `미성년 ${minorsRefused}명`), yen: 300 * minorsRefused })
+  if (G.complaints) ded.push({ label: S3('クレーム', 'Complaints', '클레임'), note: S3(`${G.complaints}件`, `${G.complaints}`, `${G.complaints}건`), yen: 1500 * G.complaints })
+  if (G.ended === 'stop') ded.push({ label: S3('罰金', 'Fine', '벌금'), note: S3('50万円以下', 'up to ¥500,000', '¥500,000 이하'), yen: 500000 })
   const sneaky = seen.some(i => isMinor(i) && i.result === 'sell')
   let stamp, comment
-  if (G.ended === 'stop') { stamp = ja ? '営業\n停止' : 'SHUT\nDOWN'; comment = tx(D.BOSSC.stop) }
-  else if (G.ended === 'fired') { stamp = ja ? 'クビ' : 'FIRED'; comment = tx(D.BOSSC.fired) }
-  else if (G.ended === 'quota') { stamp = ja ? '未達' : 'SHORT'; comment = tx(D.BOSSC.quota) }
-  else if (sneaky) { stamp = ja ? '要注意' : 'WATCH'; comment = tx(D.BOSSC.sneaky) }
-  else if (right === seen.length && G.complaints === 0) { stamp = ja ? '本採用' : 'HIRED'; comment = tx(D.BOSSC.perfect) }
-  else { stamp = ja ? '合格' : 'PASS'; comment = tx(D.BOSSC.ok) }
+  if (G.ended === 'stop') { stamp = S3('営業\n停止', 'SHUT\nDOWN', '영업\n정지'); comment = tx(D.BOSSC.stop) }
+  else if (G.ended === 'fired') { stamp = S3('クビ', 'FIRED', '해고'); comment = tx(D.BOSSC.fired) }
+  else if (G.ended === 'quota') { stamp = S3('未達', 'SHORT', '미달'); comment = tx(D.BOSSC.quota) }
+  else if (sneaky) { stamp = S3('要注意', 'WATCH', '요주의'); comment = tx(D.BOSSC.sneaky) }
+  else if (right === seen.length && G.complaints === 0) { stamp = S3('本採用', 'HIRED', '정식 채용'); comment = tx(D.BOSSC.perfect) }
+  else { stamp = S3('合格', 'PASS', '합격'); comment = tx(D.BOSSC.ok) }
   return { lang, no: seen.length, job: L().job, date: '2026.11.01', wage: 1375, hours, pay, ded, boss: L().boss, comment, stamp, photo: G.snap, footer: 'tom3games.github.io/age-check', series: L().series, name: L().name, right, total: seen.length }
 }
 function showEnd() {
@@ -284,15 +300,15 @@ function showEnd() {
 const bp = (u, W, c) => Math.max(0, Math.min(100, (u * W - c / 2) / (W - c) * 100)).toFixed(1)
 function showCheck() {
   const u = L(), seen = G.night.filter(i => i.result)
-  $('#ckTitle').textContent = lang === 'ja' ? `答え合わせ　${seen.filter(i => i.ok).length} / ${seen.length}` : `Answers  ${seen.filter(i => i.ok).length} / ${seen.length}`
+  $('#ckTitle').textContent = S3(`答え合わせ　${seen.filter(i => i.ok).length} / ${seen.length}`, `Answers  ${seen.filter(i => i.ok).length} / ${seen.length}`, `정답 확인  ${seen.filter(i => i.ok).length} / ${seen.length}`)
   const g = $('#ckGrid'); g.innerHTML = ''
   for (const i of seen) {
     const f = faceOf(i.c.k), b = document.createElement('button'); b.className = 'ck ' + (i.ok ? 'ok' : 'ng')
     b.innerHTML = `<i style="background-image:url(img/${i.c.k}.webp${V});background-size:340%;background-position:${bp(f[0] / 1024, 136, 40)}% ${bp((f[1] - 70) / 1536, 204, 40)}%"></i><b>${rv(i, 'age')}</b><span>${u.you[i.result]}</span><em>${i.ok ? '○' : '×'}</em>`
-    b.addEventListener('click', () => { $('#ckWhy').textContent = `${u.real(rv(i, 'age'))}：${tx(i.v.why)}`; g.querySelectorAll('.ck').forEach(e => e.classList.remove('sel')); b.classList.add('sel') })
+    b.addEventListener('click', () => { $('#ckWhy').textContent = `${u.real(rv(i, 'age'))}${lang === 'ja' ? '：' : ': '}${tx(i.v.why)}`; g.querySelectorAll('.ck').forEach(e => e.classList.remove('sel')); b.classList.add('sel') })
     g.appendChild(b)
   }
-  $('#ckWhy').textContent = lang === 'ja' ? '顔を押すと、見抜く決め手が出る' : 'Tap a face to see the giveaway'
+  $('#ckWhy').textContent = S3('顔を押すと、見抜く決め手が出る', 'Tap a face to see the giveaway', '얼굴을 누르면 간파의 결정적 단서가 나온다')
   $('#mCheck').hidden = false
 }
 
@@ -311,7 +327,7 @@ function setPos(c) {
 function drawAnger() {
   const cur = G.cur; if (!cur || !cur.c || cur.boss) { $('#anger').innerHTML = ''; return }
   const n = Math.min(cur.c.pat, 6), on = Math.min(cur.anger, n)
-  let h = lang === 'ja' ? '怒' : '!'
+  let h = S3('怒', '!', '화')
   for (let i = 0; i < n; i++) h += `<i class="${i < on ? 'on' : ''}"></i>`
   $('#anger').innerHTML = h
 }
@@ -334,16 +350,18 @@ function buildSheet() {
   const u = L(), names = u.etoNames
   let eto = ''; for (let i = 0; i < 12; i++) eto += `<div><b>${names[i]}</b>${D.ETO_BASE + i}</div>`
   const tr = u.sheetBody.trends.map(([a, b]) => `<div><b>${a}</b>${b}</div>`).join('')
-  $('#sheet').innerHTML = `<h3>${lang === 'ja' ? '年齢確認 早見表' : 'Age check cheat sheet'}</h3><div class="big">${u.sheetBody.line}</div><div class="era">${u.sheetBody.era}</div><div class="sub">${u.sheetBody.eto}</div><div class="eto">${eto}</div><div class="sub">${u.sheetBody.trend}</div><div class="trend">${tr}</div>`
+  $('#sheet').innerHTML = `<h3>${S3('年齢確認 早見表', 'Age check cheat sheet', '연령 확인 조견표')}</h3><div class="big">${u.sheetBody.line}</div><div class="era">${u.sheetBody.era}</div><div class="sub">${u.sheetBody.eto}</div><div class="eto">${eto}</div><div class="sub">${u.sheetBody.trend}</div><div class="trend">${tr}</div>`
 }
 function buildHow() { const u = L(); $('#howp').innerHTML = `<h2>${u.howto}</h2>` + u.howtoBody.map((s, i) => `<p data-n="${i + 1}">${s}</p>`).join('') }
 
 function applyLang() {
   const u = L(); document.documentElement.lang = lang
-  $('#tTitle').innerHTML = lang === 'ja' ? '年齢<span>確認</span>' : 'AGE <span>CHECK</span>'
+  // 韓国語の字は日本語のフォントに無い。韓国語の時だけ読んでから身分証・給料明細を描き直す
+  if (lang === 'ko' && document.fonts && document.fonts.load) ['900 30px "Gothic A1"', '800 30px "Nanum Myeongjo"'].forEach(f => document.fonts.load(f, '가').then(() => { if (G.mode === 'end' && G.result) showEnd(); if (!$('#mId').hidden && G.cur && G.cur.v) openCard(G.cur) }).catch(() => {}))
+  $('#tTitle').innerHTML = S3('年齢<span>確認</span>', 'AGE <span>CHECK</span>', '연령<span>확인</span>')
   $('#tSub').textContent = u.sub; $('#bStart').textContent = u.start; $('#bHow').setAttribute('aria-label', u.howto)
-  $('#bLang').textContent = lang === 'ja' ? 'EN' : 'JA'
-  $('#tSheet').textContent = u.sheet; $('#tComp').textContent = u.complaints; $('#date').textContent = u.date; $('#tSales').textContent = u.sales
+  langButton()
+  $('#tSheet').textContent = u.sheet; $('#bSheet').setAttribute('aria-label', u.sheet); $('#bMute').setAttribute('aria-label', u.mute); $('#tComp').textContent = u.complaints; $('#date').textContent = u.date; $('#tSales').textContent = u.sales
   $('#aAsk span').textContent = u.ask; $('#aId span').textContent = u.id; $('#aRef span').textContent = u.refuse; $('#aSell span').textContent = u.sell
   $('#qs').querySelectorAll('[data-q]').forEach(b => { b.textContent = u.q[b.dataset.q] }); $('#qBack').textContent = u.back
   for (const id of ['#bIdClose', '#bSheetClose', '#bHowClose', '#bCkClose']) $(id).textContent = u.close
@@ -562,7 +580,7 @@ function bind() {
   on('#bSheet', () => { buildSheet(); $('#mSheet').hidden = false; Snd.sfx('card') })
   on('#bSheetClose', () => { $('#mSheet').hidden = true })
   on('#bIdClose', () => { closeCard(); if (G.cur) G.cur.lastAct = G.t })
-  on('#bLang', () => { lang = lang === 'ja' ? 'en' : 'ja'; store.set('ac_lang', lang); applyLang() })
+  bindLangMenu(l => { lang = l; store.set('ac_lang', lang); applyLang() })
   on('#bMute', () => { Snd.setMute(!Snd.muted); muteIcon() })
   on('#bBossNext', () => bossNext())
   on('#bBossSkip', () => endBoss())
@@ -580,7 +598,7 @@ function bind() {
   on('#bTitle', () => { G.mode = 'title'; G.cur = null; G.queue = []; show('vTitle'); Snd.setTrack('title') })
   on('#bPost', () => {
     const r = G.result, st = r ? r.stamp.replace('\n', '') : '', net = G.total ? G.total.net.toLocaleString() : '0'
-    const text = lang === 'ja' ? `深夜コンビニの年齢確認バイト、結果は「${st}」。${r.right}/${r.total}人を見抜いて手取り${net}円 ${L().hash}` : `Night-shift age check: "${st}". ${r.right}/${r.total} right, take-home ¥${net} ${L().hash}`
+    const text = S3(`深夜コンビニの年齢確認バイト、結果は「${st}」。${r.right}/${r.total}人を見抜いて手取り${net}円 ${L().hash}`, `Night-shift age check: "${st}". ${r.right}/${r.total} right, take-home ¥${net} ${L().hash}`, `심야 편의점 연령 확인 알바, 결과는 “${st}”. ${r.right}/${r.total}명 간파, 실수령 ¥${net} ${L().hash}`)
     open('https://x.com/intent/post?text=' + encodeURIComponent(text) + '&url=' + encodeURIComponent('https://tom3games.github.io/age-check/'), '_blank')
   })
   window.addEventListener('keydown', e => {

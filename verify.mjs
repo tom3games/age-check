@@ -283,13 +283,42 @@ await t('英語に切り替えると客のセリフも英語', async () => {
   const r = await p.evaluate(() => { ac.setLang('en'); ac.start(2, { skipBoss: true }); for (let i = 0; i < 100 && ac.state().phase !== 'turn'; i++) ac.dbg.step(10); const b = ac.state().bubble; const btn = document.querySelector('#aSell').innerText; ac.setLang('ja'); return { b, btn } })
   expect(/^[\x00-\x7f]+$/.test(r.b) && r.btn.trim() === 'Sell', JSON.stringify(r)); return r
 })
+await t('韓国語の通し: タイトル・遊び方・早見表・客・答え合わせ・結果にかな・漢字・「」が残らない', async () => {
+  const JP = /[ぁ-んァ-ヶ一-龠「」]/
+  const r = await p.evaluate(async () => {
+    ac.setLang('ko'); const out = []
+    out.push(document.querySelector('#vTitle').innerText, document.querySelector('#howp').textContent, document.querySelector('#sheet').textContent)
+    ac.dbg.pause(true); ac.start(6, { skipBoss: true }); let g = 0
+    for (let i = 0; i < 100 && ac.state().phase !== 'turn'; i++) ac.dbg.step(10)
+    out.push(document.querySelector('#vPlay') ? document.querySelector('#vPlay').innerText : '', ac.state().bubble || '')
+    while (!ac.state().ended && g++ < 30000) { ac.dbg.step(6); const s = ac.state(); if (s.phase !== 'turn' || s.busy) continue; out.push(s.bubble || ''); ac.act(s.minor ? 'refuse' : 'sell') }
+    ac.dbg.step(200); out.push(document.querySelector('#evText').textContent, document.querySelector('#evStamp').textContent); ac.showCheck(); document.querySelectorAll('#ckGrid .ck').forEach(b => { b.click(); out.push(document.querySelector('#ckWhy').textContent) })
+    out.push(document.querySelector('#mCheck').innerText); document.querySelector('#bCkClose').click(); ac.showEnd(); await new Promise(r => setTimeout(r, 80))
+    let url = ''; const o = window.open; window.open = u => { url = u }; document.querySelector('#bPost').click(); window.open = o
+    out.push(document.querySelector('#vEnd').innerText, decodeURIComponent(url).replace(/^.*text=/, '').replace(/&url=.*$/, ''), document.querySelector('#bLang').textContent)
+    return out
+  })
+  const bad = r.filter(x => JP.test(x)).map(x => (x.match(/.{0,20}[ぁ-んァ-ヶ一-龠「」].{0,20}/) || [x])[0]); expect(!bad.length && /[가-힣]/.test(r.join('')), bad.join(' / ').slice(0, 400)); return r[r.length - 2].slice(0, 60)
+})
+await t('韓国語: 全員の手がかり・質問の答え・身分証を出す時の一言が韓国語', async () => {
+  const JP = /[ぁ-んァ-ヶ一-龠「」]/
+  const r = await p.evaluate(() => { ac.setLang('ko'); const bad = []; for (const c of ac.D.C) { ac.setCur(c.k); for (const h of ac.hs(c.k)) { ac.inspect(h.sx, h.sy); const got = document.querySelector('#note').textContent; if (/[ぁ-んァ-ヶ一-龠「」]/.test(got) || !/[가-힣]/.test(got)) bad.push(got) } } ac.setLang('ja'); return bad })
+  expect(!r.length, r.join(' / '))
+})
+await t('データの韓国語に抜けなし（日本語の文ごとに訳がある・UI の鍵がそろう）', async () => {
+  const r = await p.evaluate(() => { const bad = [], seen = new Set(); const walk = o => { if (!o || typeof o !== 'object' || seen.has(o)) return; seen.add(o); if (typeof o.ja === 'string' && typeof o.en === 'string' && /[ぁ-んァ-ヶ一-龠]/.test(o.ja) && !(o.ja in window.ACKO)) bad.push(o.ja); for (const k in o) walk(o[k]) }; for (const k in ac.D) if (k !== 'UI') walk(ac.D[k]); const ui = ac.D.UI, miss = Object.keys(ui.ja).filter(k => !(k in ui.ko)); return { bad, miss, kana: Object.values(window.ACKO).filter(v => /[ぁ-んァ-ヶ一-龠「」]/.test(v)) } })
+  expect(!r.bad.length && !r.miss.length && !r.kana.length, JSON.stringify(r))
+})
+await t('韓国語: 身分証9種が描ける（韓国語の字で）', async () => {
+  const r = await p.evaluate(() => { ac.setLang('ko'); const out = {}; for (const [k, vi] of [['c_d', 0], ['c_e', 1], ['n_oldboy', 1], ['c_c', 1], ['c_g', 1], ['n_tourist', 0], ['c_i', 0], ['y_kappa', 0], ['y_rokuro', 0], ['n_future', 1]]) { const c = ac.D.C.find(x => x.k === k); ac.setCur(k, { v: c.ids[vi] }); ac.act('id'); ac.dbg.step(160); out[k + vi] = !document.querySelector('#mId').hidden; document.querySelector('#bIdClose').click() } ac.setLang('ja'); return out })
+  expect(Object.values(r).every(Boolean), JSON.stringify(r))
+})
 await t('ここまでエラーなし', async () => { expect(p.errs.length === 0, p.errs.join('|')) })
 await p.close()
 
 // ---- 6サイズ × 全画面
 const turn = `for (let i = 0; i < 200 && ac.state().phase !== 'turn'; i++) ac.dbg.step(10)`
-for (const [w, h, name] of SIZES) {
-  const q = await open(browser, { viewport: { width: w, height: h } })
+async function walkAll(q, w, h, name) {
   const views = {}
   views.title = await fit(q); await q.screenshot({ path: `${ROOT}/shots/fit-${name}-1title.png` })
   await q.click('#bHow'); views.how = await fit(q); await q.click('#bHowClose')
@@ -311,8 +340,21 @@ for (const [w, h, name] of SIZES) {
   views.end = await fit(q); await q.screenshot({ path: `${ROOT}/shots/fit-${name}-9end.png` })
   for (const [v, r] of Object.entries(views)) await t(`一画面に収まる ${name} ${w}x${h} ${v}`, async () => { expect(!r.over.length, JSON.stringify(r)) })
   await t(`${name}: はみ出し・エラーなし`, async () => { const o = await overflow(q); expect(o.sw <= o.W && !o.bad.length && !q.errs.length, JSON.stringify(o) + q.errs.join('|')) })
-  await q.close()
 }
+for (const [w, h, name] of SIZES) { const q = await open(browser, { viewport: { width: w, height: h } }); await walkAll(q, w, h, name); await q.close() }
+// 韓国語（2026-12-02）: 360x640 を韓国語で一周（shots/fit-ko-small-*.png）
+{ const q = await open(browser, { viewport: { width: 360, height: 640 } }); await q.evaluate(() => ac.setLang('ko')); await walkAll(q, 360, 640, 'ko-small'); await q.close() }
+await t('韓国語: ?lang=ko と韓国語の端末は韓国語で開く・言語ボタンで3つから選べる・外を押すと閉じる', async () => {
+  const c1 = await browser.newContext({ locale: 'ko-KR' }); await muteContext(c1); const a = await c1.newPage(); await a.goto(URL0); await a.waitForFunction(() => window.__acReady)
+  const k1 = await a.evaluate(() => [document.documentElement.lang, document.querySelector('#bStart').textContent, document.querySelector('#bLang').textContent]); await c1.close()
+  const c2 = await browser.newContext({ locale: 'ja-JP' }); await muteContext(c2); const b = await c2.newPage(); await b.goto(URL0 + '?lang=ko'); await b.waitForFunction(() => window.__acReady)
+  const k2 = await b.evaluate(() => document.documentElement.lang)
+  const seq = []; for (const l of ['ja', 'en', 'ko']) { await b.click('#bLang'); const open = await b.evaluate(() => !document.querySelector('#langMenu').hidden); await b.click(`#langMenu [data-l="${l}"]`); seq.push(await b.evaluate(() => document.documentElement.lang) + (open ? '' : '-menu-not-open')) }
+  await b.click('#bLang'); await b.click('#bStart'); const closed = await b.evaluate(() => [document.querySelector('#langMenu').hidden, !document.querySelector('#vTitle').hidden]); if (!closed[0] || !closed[1]) seq.push('outside-tap:' + closed)
+  await b.click('#bLang'); await b.waitForTimeout(100); await b.screenshot({ path: ROOT + '/shots/v-langmenu.png' })
+  await c2.close()
+  expect(k1[0] === 'ko' && /[가-힣]/.test(k1[1]) && k1[2] === 'KO' && k2 === 'ko' && seq.join() === 'ja,en,ko', JSON.stringify({ k1, k2, seq })); return { k1, seq }
+})
 await browser.close()
 // ---- WebKit（iPhone 相当）
 const wb = await webkit.launch(), wp = await open(wb, { isMobile: true, hasTouch: true, deviceScaleFactor: 2 })
@@ -373,6 +415,7 @@ await t('WebKit: 別のページへ移る（pagehide）と止まり、戻るで�
   const h = JSON.parse(hid || '{}')
   expect(pre >= 1 && h.away && h.playing === 0 && back.playing === 0 && back.mute && wp.errs.length === 0, JSON.stringify({ pre, h, back, e: wp.errs })); return { pre, h, back }
 })
+{ const q = await open(wb, { isMobile: true, hasTouch: true, deviceScaleFactor: 2, viewport: { width: 390, height: 844 } }); await q.evaluate(() => ac.setLang('ko')); await walkAll(q, 390, 844, 'webkit-ko'); await q.close() }
 await wb.close()
 server.kill()
 console.log(results.join('\n'))
