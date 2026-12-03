@@ -1,6 +1,6 @@
 // 年齢確認 v2 — 本体。売上ノルマ・行列・止まらない時間・偽物の身分証。描画は Canvas 2D、時間は固定60Hz（performance.now で数える）
-import { drawPayslip, totals } from './payslip.js?v=4'
-import { drawCard } from './card.js?v=5'
+import { drawPayslip, totals } from './payslip.js?v=10'
+import { drawCard } from './card.js?v=10'
 const D = window.AC
 const $ = s => document.querySelector(s)
 const store = { get(k) { try { return localStorage.getItem(k) } catch (e) { return null } }, set(k, v) { try { localStorage.setItem(k, v) } catch (e) {} } }
@@ -27,7 +27,7 @@ const isTouch = () => matchMedia('(pointer:coarse)').matches
 const QS = ['birth', 'eto', 'name', 'trend', 'job']
 
 // ---------- 画像
-const V = '?v=4'
+const V = '?v=10'
 const IMG = {}
 const NAMES = ['bg', 'c_m', 'c_m_x', ...D.C.map(c => c.k), ...D.C.filter(c => c.angry).map(c => c.angry), ...Object.values(D.ITEMS).map(i => i.img)]
 function loadAll() {
